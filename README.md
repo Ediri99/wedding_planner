@@ -1,36 +1,53 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Maison de Vows
 
-## Getting Started
+Online store for personalised wedding ring plates: storefront, customization studio,
+pre-orders with advance payments, proof approval, order tracking and an owner admin.
 
-First, run the development server:
+## Stack
+
+- **Next.js 16** (App Router, TypeScript, Cache Components) with **Tailwind CSS 4**
+- **Supabase**: Postgres with row-level security, Auth (MFA for admins), private Storage
+- **Vercel** hosting, **Resend** transactional email
+- Payments: bank transfer with receipt verification, plus a hosted gateway (PayHere or WEBXPAY, sandbox first)
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local   # fill in Supabase keys when ready
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. The design system reference is at
+http://localhost:3000/style-guide.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Project layout
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+src/
+  app/                 routes (App Router)
+    globals.css        design tokens: colours, type scale, spacing, breakpoints
+    style-guide/       internal design system page (noindex)
+  components/
+    brand/             wordmark and MV monogram
+    layout/            header (mobile drawer) and footer
+    product/           product card, wishlist toggle
+    ui/                button, text field, badge, icons
+  lib/
+    catalogue.ts       placeholder catalogue (illustrative prices, to move to Supabase)
+    money.ts           integer LKR minor units and formatting
+    site.ts            site name and navigation
+    supabase/          browser and server clients
+```
 
-## Learn More
+## Design system notes
 
-To learn more about Next.js, take a look at the following resources:
+- Colours follow the spec palette. Warm taupe (#8A796B) is only 3.9:1 on ivory, so small
+  secondary text uses `taupe-deep` (#6E6053, 5.7:1). Gold is decorative only.
+- Fonts (Cormorant Garamond, Manrope, Pinyon Script) are self-hosted by `next/font`.
+- Money is always stored and passed as integer minor units (`lkr(3490)` = `349000`).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Status
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Step 1 of 4 (scaffold and design system). All prices and product data are
+illustrative placeholders until the owner approves them.

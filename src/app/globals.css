@@ -1,26 +1,170 @@
 @import "tailwindcss";
 
+/*
+ * Maison de Vows design tokens (spec sections 05, 06 and 41).
+ *
+ * Colour use: ivory/white ~70% of surfaces, beige ~20%, accents ~10%.
+ * Contrast (WCAG 2.2 AA, checked 2026-12-02):
+ *   espresso on ivory 13.6:1, burgundy on ivory 9.3:1, white on espresso 14.5:1.
+ *   taupe on ivory is only 3.9:1, so it is for borders and large text only;
+ *   use taupe-deep (5.7:1) for small secondary text.
+ *   gold is decorative only (2.5:1): never use it for text.
+ */
+@theme {
+  /* Brand palette */
+  --color-ivory: #faf8f3;
+  --color-gold: #b89a60;
+  --color-espresso: #302822;
+  --color-espresso-hover: #1d1814;
+  --color-taupe: #8a796b;
+  --color-taupe-deep: #6e6053;
+  --color-beige: #ede5d8;
+  --color-rose: #d8b7b0;
+  --color-burgundy: #702d40;
+  --color-white: #ffffff;
+
+  /* Semantic */
+  --color-success: #24613d;
+  --color-error: #9b2837;
+  --color-warning: #76500b;
+  --color-info: #24577a;
+
+  /* Typography (fonts are loaded in app/layout.tsx via next/font, self-hosted) */
+  --font-serif: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  --font-script: var(--font-pinyon), "Brush Script MT", cursive;
+
+  /* Breakpoints 640 / 768 / 1024 / 1280 (no 2xl) */
+  --breakpoint-sm: 40rem;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+  --breakpoint-2xl: initial;
+
+  /* Layout */
+  --container-content: 80rem; /* 1280px max content */
+
+  /* Radius 4–8px, restrained shadows */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-soft: 0 1px 2px rgb(48 40 34 / 0.06), 0 2px 8px rgb(48 40 34 / 0.05);
+  --shadow-lift: 0 4px 16px rgb(48 40 34 / 0.08);
+
+  /* Component sizes */
+  --spacing-header: 56px;
+  --spacing-header-lg: 72px;
+  --spacing-control: 44px; /* min button height */
+  --spacing-input: 48px; /* input height */
+}
+
+/* Type scale: mobile first, desktop from 1024px. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --text-h1: 40px;
+  --text-h2: 32px;
+  --text-h3: 26px;
+  --text-h4: 22px;
+  --text-h5: 18px;
+  --text-h6: 16px;
 }
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
+@media (min-width: 64rem) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --text-h1: 64px;
+    --text-h2: 44px;
+    --text-h3: 30px;
+    --text-h4: 24px;
+    --text-h5: 20px;
+    --text-h6: 18px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  html {
+    background: var(--color-ivory);
+    color: var(--color-espresso);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    font-weight: 400;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-serif);
+    color: var(--color-espresso);
+    text-wrap: balance;
+  }
+  h1 { font-size: var(--text-h1); font-weight: 500; line-height: 1.05; }
+  h2 { font-size: var(--text-h2); font-weight: 500; line-height: 1.15; }
+  h3 { font-size: var(--text-h3); font-weight: 600; line-height: 1.25; }
+  h4 { font-size: var(--text-h4); font-weight: 600; line-height: 1.25; }
+  h5 { font-size: var(--text-h5); font-weight: 600; line-height: 1.25; }
+  h6 { font-size: var(--text-h6); font-weight: 600; line-height: 1.25; }
+
+  /* Links: burgundy and underlined */
+  a:where(:not([class])) {
+    color: var(--color-burgundy);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* Focus: 2px burgundy outline everywhere */
+  :focus-visible {
+    outline: 2px solid var(--color-burgundy);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-rose);
+    color: var(--color-espresso);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility text-label {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+@utility text-caption {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+@utility text-eyebrow {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+/* 12 columns / 24px gutters on desktop, 4 columns / 16px gutters on mobile */
+@utility container-page {
+  width: 100%;
+  max-width: var(--container-content);
+  margin-inline: auto;
+  padding-inline: 16px;
+  @media (min-width: 64rem) {
+    padding-inline: 24px;
+  }
+}
+@utility grid-page {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 16px;
+  @media (min-width: 64rem) {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 24px;
+  }
 }
