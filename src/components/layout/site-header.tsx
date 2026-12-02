@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Monogram, Wordmark } from "@/components/brand/logo";
 import { BagIcon, CloseIcon, HeartIcon, MenuIcon, SearchIcon, TruckIcon } from "@/components/ui/icons";
@@ -20,7 +20,6 @@ const utility = [
 /** Header: 72px desktop, 56px mobile (spec section 41). */
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
-  const pathname = usePathname();
   const closeMenu = useCallback(() => setOpen(false), []);
   const bagCount = useBagCount();
 
@@ -46,21 +45,10 @@ export function SiteHeader() {
           </span>
         </Link>
 
-        <nav aria-label="Main" className="hidden lg:block">
-          <ul className="flex items-center gap-8">
-            {mainNav.map((item) => (
-              <li key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={pathname.startsWith(item.href) ? "page" : undefined}
-                  className="text-label underline-offset-8 hover:underline aria-[current=page]:underline"
-                >
-                  {item.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        {/* The active-page marker reads the URL, so it streams in; the links render immediately. */}
+        <Suspense fallback={<DesktopNav />}>
+          <ActiveDesktopNav />
+        </Suspense>
 
         <ul className="flex items-center gap-1">
           {utility.map(({ label, href, Icon }) => (
@@ -88,6 +76,30 @@ export function SiteHeader() {
       {/* Portalled to body: the header's backdrop blur would otherwise clip a fixed drawer. */}
       {open && createPortal(<MobileMenu onClose={closeMenu} />, document.body)}
     </header>
+  );
+}
+
+function ActiveDesktopNav() {
+  return <DesktopNav pathname={usePathname()} />;
+}
+
+function DesktopNav({ pathname }: { pathname?: string }) {
+  return (
+    <nav aria-label="Main" className="hidden lg:block">
+      <ul className="flex items-center gap-8">
+        {mainNav.map((item) => (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={pathname?.startsWith(item.href) ? "page" : undefined}
+              className="text-label underline-offset-8 hover:underline aria-[current=page]:underline"
+            >
+              {item.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 

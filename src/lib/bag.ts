@@ -88,6 +88,10 @@ export const bag = {
   get(id: string) {
     return read().find((i) => i.id === id);
   },
+  /** Empties the bag after a pre-order is submitted. */
+  clear() {
+    write([]);
+  },
 };
 
 /** Saved designs (spec: save versioned JSON, not a screenshot). Device-only for now. */

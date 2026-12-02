@@ -92,3 +92,45 @@ export function TextArea({
     </div>
   );
 }
+
+export function SelectField({
+  label,
+  helper,
+  error,
+  className,
+  children,
+  ...props
+}: FieldProps & Omit<ComponentProps<"select">, "className">) {
+  const generatedId = useId();
+  const id = props.id ?? generatedId;
+  const helperId = helper ? `${id}-helper` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  return (
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <label htmlFor={id} className="text-label">
+        {label}
+        {props.required && <span className="text-error"> *</span>}
+      </label>
+      <select
+        id={id}
+        className={cn(control, "h-12", error ? "border-error" : "border-taupe")}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={[helperId, errorId].filter(Boolean).join(" ") || undefined}
+        {...props}
+      >
+        {children}
+      </select>
+      {helper && !error && (
+        <p id={helperId} className="text-caption text-taupe-deep">
+          {helper}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} className="text-caption text-error">
+          <span aria-hidden="true">⚠ </span>
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

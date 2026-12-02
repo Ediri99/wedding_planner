@@ -80,9 +80,9 @@ export function BagView({ products }: { products: Product[] }) {
             </div>
           </dl>
           <div className="mt-6 flex flex-col">
-            <Button size="lg" disabled disabledReason="Checkout is the next stage of this prototype.">
+            <ButtonLink href="/checkout" size="lg">
               Continue to checkout
-            </Button>
+            </ButtonLink>
           </div>
           <p className="mt-4 text-caption text-taupe-deep">
             Submitting a pre-order is a request, not a booking. We confirm your date, then send a quotation
