@@ -20,11 +20,15 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Create a staff login for the interim order console at /admin:
+Create the first owner login for the admin at /admin (later staff are added from Admin > Staff & roles):
 
 ```bash
 node --env-file=.env.local scripts/add-staff.mjs you@example.com "a-strong-password" owner "Your name"
 ```
+
+Sign-in is two-step: password, then an authenticator app (set up on first sign-in). Local
+Supabase has TOTP MFA switched on in `supabase/config.jsonc`; on a hosted project it is on by default.
+After changing `config.jsonc`, restart with `npx supabase stop && npx supabase start`.
 
 Open http://localhost:3000. The design system reference is at
 http://localhost:3000/style-guide.
@@ -42,7 +46,7 @@ src/
     product/           product card, wishlist toggle
     ui/                button, text field, badge, icons
   lib/
-    catalogue.ts       placeholder catalogue (illustrative prices, to move to Supabase)
+    catalogue.ts       catalogue types and lookups; catalogue-data.ts loads it from Supabase (cached)
     money.ts           integer LKR minor units and formatting
     site.ts            site name and navigation
     supabase/          browser and server clients
@@ -77,7 +81,34 @@ Orders open only with a session token or emailed link, never by reference alone.
 With no PayHere credentials in development, `/api/v1/dev/payhere` simulates the hosted checkout
 and signed notification so the online path can be tested locally.
 
+## Admin (step 4)
+
+Everything the owner runs day to day is at `/admin`, with no code changes needed:
+
+- **Dashboard**: work by role (to quote, receipts to check, proofs, production, dispatch), upcoming
+  and overdue deadlines, cash collected vs booked sales vs outstanding (Asia/Colombo dates),
+  recent activity, failed emails with resend.
+- **Orders**: searchable queue, CSV export (audited), order workspace with quote, payment
+  verification, proofs, status moves, courier and tracking on dispatch, internal notes.
+- **Payments** and **Proofs**: queues of what needs checking or drawing next.
+- **Products**: draft / publish / archive, price, advance rule, lead time, compatible holders,
+  starting design, options included in the price, SEO, photos (alt text, ordering). Publishing
+  needs an owner-approved price, description, collection and holders. Slugs lock once published.
+- **Collections**, **Materials & options** (labels, prices, hints, colours, offered or hidden;
+  new colours, wording and extras can be added), **Settings** (bank details, delivery fee and
+  per-district fees, pickup, quote validity, revisions, terms version, contact, pre-launch preview).
+- **Staff & roles** (owner, catalogue, designer, finance, fulfilment; add, change role, reset
+  authenticator, remove), **Audit log** (append-only), **Account** (change password).
+
+Every edit checks the staff role on the server, refuses stale edits (version conflict), is written
+to `audit_logs`, and expires the storefront cache (`updateTag("catalogue")`) so the shop updates at
+once. Orders keep their own price snapshot, so catalogue changes never alter an existing order.
+
+Uploads (receipts, proofs, product photos) are checked by size, type and magic bytes, then
+re-encoded with `sharp`, which removes EXIF, GPS and other metadata. Product photos go to the
+public `product-images` bucket as WebP (max 2000px); receipts and proofs stay private.
+
 ## Status
 
-Step 3 of 4 (order flow). Step 1 (scaffold and design system). All prices and product data are
-illustrative placeholders until the owner approves them.
+Step 4 of 4 (admin). All prices and product data are illustrative placeholders until the owner
+approves them; the shop shows drafts while "pre-launch preview" is on in Settings.

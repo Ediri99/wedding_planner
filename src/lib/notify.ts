@@ -1,4 +1,5 @@
 import "server-only";
+import { issueLinkToken } from "@/lib/orders/access";
 import { site } from "@/lib/site";
 import { db } from "@/lib/supabase/admin";
 
@@ -9,7 +10,7 @@ import { db } from "@/lib/supabase/admin";
  * are logged to the server console instead and marked "skipped".
  */
 
-type Template =
+export type Template =
   | "request_received"
   | "access_link"
   | "quote_ready"
@@ -138,3 +139,42 @@ export async function notify(opts: {
 
 export const orderUrl = (ref: string) => `${site.url}/orders/${ref}`;
 export const accessUrl = (token: string) => `${site.url}/orders/access?token=${encodeURIComponent(token)}`;
+
+/**
+ * Sends a queued message again (spec section 14: manual resend). The link
+ * is a fresh private access link, since the original token is not stored.
+ */
+export async function resendNotification(id: string): Promise<"sent" | "failed" | "skipped"> {
+  const { data } = await db()
+    .from("notifications")
+    .select("id, order_id, template, recipient, payload, attempts")
+    .eq("id", id)
+    .maybeSingle();
+  const n = data as {
+    id: string;
+    order_id: string | null;
+    template: Template;
+    recipient: string;
+    payload: { ref?: string; extra?: string | null };
+    attempts: number;
+  } | null;
+  if (!n || !n.order_id || !n.payload.ref) throw new Error("Notification not found");
+  const link = accessUrl(await issueLinkToken(n.order_id));
+  const msg = render(n.template, n.payload.ref, link, n.payload.extra ?? undefined);
+  let result: { state: "sent" | "failed" | "skipped"; error: string | null };
+  try {
+    result = await deliver(n.recipient, msg);
+  } catch (e) {
+    result = { state: "failed", error: String(e) };
+  }
+  await db()
+    .from("notifications")
+    .update({
+      state: result.state,
+      attempts: n.attempts + 1,
+      last_error: result.error,
+      sent_at: result.state === "sent" ? new Date().toISOString() : null,
+    } as never)
+    .eq("id", id);
+  return result.state;
+}

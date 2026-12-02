@@ -16,7 +16,7 @@ export function PayOptions({
   kind: "advance" | "balance";
   amount: string;
   reference: string;
-  bank: { accountName: string; bankName: string; branch: string; accountNumber: string; placeholder: boolean };
+  bank: { accountName: string; bankName: string; branch: string; accountNumber: string; confirmed: boolean };
   gateway: "sandbox" | "live" | "simulator" | null;
 }) {
   const [method, setMethod] = useState<"online" | "bank">(gateway ? "online" : "bank");
@@ -114,7 +114,7 @@ export function PayOptions({
           <h2 className="mb-3" style={{ fontSize: "var(--text-h5)" }}>
             1. Transfer {amount}
           </h2>
-          {bank.placeholder && (
+          {!bank.confirmed && (
             <p className="mb-3 rounded-md border border-warning p-3 text-caption text-warning">
               Placeholder details. Do not transfer money to this account.
             </p>

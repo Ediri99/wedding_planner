@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { ProductGridSkeleton } from "@/components/product/product-grid-skeleton";
-import { collections, visibleProducts } from "@/lib/catalogue";
+import { visibleProducts } from "@/lib/catalogue";
+import { getCatalogue } from "@/lib/catalogue-data";
 import { ShopBrowser } from "./shop-browser";
 
 export const metadata: Metadata = {
@@ -10,7 +11,8 @@ export const metadata: Metadata = {
   description: "Personalised wedding and engagement ring plates, handcrafted in Sri Lanka.",
 };
 
-export default function ShopPage() {
+export default async function ShopPage() {
+  const cat = await getCatalogue();
   return (
     <div className="container-page py-10 lg:py-16">
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Shop" }]} />
@@ -22,7 +24,7 @@ export default function ShopPage() {
         </p>
       </div>
       <Suspense fallback={<ProductGridSkeleton />}>
-        <ShopBrowser products={visibleProducts()} collections={collections} />
+        <ShopBrowser products={visibleProducts(cat)} collections={cat.collections} options={cat.options} />
       </Suspense>
     </div>
   );

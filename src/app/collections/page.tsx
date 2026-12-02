@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { CollectionCard } from "@/components/product/collection-card";
-import { collections, productsIn } from "@/lib/catalogue";
+import { productsIn } from "@/lib/catalogue";
+import { getCatalogue } from "@/lib/catalogue-data";
 
 export const metadata: Metadata = {
   title: "Collections",
   description: "Curated ring plate styles: vintage, romantic and modern.",
 };
 
-export default function CollectionsPage() {
+export default async function CollectionsPage() {
+  const cat = await getCatalogue();
   return (
     <div className="container-page py-10 lg:py-16">
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Collections" }]} />
@@ -19,9 +21,11 @@ export default function CollectionsPage() {
         </p>
       </div>
       <div className="grid gap-x-6 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
-        {collections.map((c) => {
-          const items = productsIn(c.slug);
-          return items[0] ? <CollectionCard key={c.slug} collection={c} cover={items[0]} count={items.length} /> : null;
+        {cat.collections.map((c) => {
+          const items = productsIn(cat, c.slug);
+          return items[0] ? (
+            <CollectionCard key={c.slug} collection={c} cover={items[0]} count={items.length} options={cat.options} />
+          ) : null;
         })}
       </div>
     </div>

@@ -18,27 +18,7 @@ import {
   priceBreakdown,
 } from "@/lib/configure";
 import { formatLkr } from "@/lib/money";
-import {
-  MAX_NAME,
-  MAX_QUOTE,
-  arrangements,
-  borders,
-  extras,
-  flowers,
-  fonts,
-  holderColours,
-  holders,
-  labelOf,
-  letteringColours,
-  letteringFinishes,
-  letteringStyles,
-  mirrors,
-  quotations,
-  religiousWordings,
-  shapes,
-  sizes,
-  type Configuration,
-} from "@/lib/options";
+import { MAX_NAME, MAX_QUOTE, labelOf, offered, type Configuration, type OptionSet } from "@/lib/options";
 import { ChoiceGroup, SelectField, Step, SwatchGroup } from "./controls";
 
 const draftKey = (slug: string) => `mdv-draft-${slug}`;
@@ -54,7 +34,7 @@ type Pending = {
  * browser because it restores the customer's draft or bag item from
  * storage, so the first render has to happen where storage exists.
  */
-export function Studio({ product }: { product: Product }) {
+export function Studio({ product, options }: { product: Product; options: OptionSet }) {
   use(browser("The studio restores your saved draft from this browser."));
   const params = useSearchParams();
   const editId = params.get("edit");
@@ -68,10 +48,36 @@ export function Studio({ product }: { product: Product }) {
     return defaultConfiguration(product);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return <StudioEditor product={product} initial={initial} editId={editing ? editId : null} />;
+  return <StudioEditor product={product} options={options} initial={initial} editId={editing ? editId : null} />;
 }
 
-function StudioEditor({ product, initial, editId }: { product: Product; initial: Configuration; editId: string | null }) {
+function StudioEditor({
+  product,
+  options,
+  initial,
+  editId,
+}: {
+  product: Product;
+  options: OptionSet;
+  initial: Configuration;
+  editId: string | null;
+}) {
+  // Only options the owner currently offers are shown.
+  const sizes = offered(options.size);
+  const shapes = offered(options.shape);
+  const mirrors = offered(options.mirror);
+  const flowers = offered(options.flowers);
+  const arrangements = offered(options.arrangement);
+  const borders = offered(options.border);
+  const holders = offered(options.holder);
+  const holderColours = offered(options.holderColour);
+  const letteringStyles = offered(options.letteringStyle);
+  const fonts = offered(options.font);
+  const letteringColours = offered(options.letteringColour);
+  const letteringFinishes = offered(options.finish);
+  const quotations = offered(options.quotation);
+  const religiousWordings = offered(options.religious);
+  const extras = offered(options.extras);
   const router = useRouter();
   const [config, setConfig] = useState<Configuration>(initial);
   const [open, setOpen] = useState(1);
@@ -82,7 +88,7 @@ function StudioEditor({ product, initial, editId }: { product: Product; initial:
   const summaryRef = useRef<HTMLDivElement>(null);
   const [focusSummary, setFocusSummary] = useState(0);
 
-  const { lines, total } = priceBreakdown(product, config);
+  const { lines, total } = priceBreakdown(product, config, options);
   const fit = fitNames(config, false);
 
   // Keep the draft so leaving and coming back loses nothing.
@@ -198,6 +204,7 @@ function StudioEditor({ product, initial, editId }: { product: Product; initial:
           <div className="overflow-hidden rounded-lg bg-beige">
             <PlatePreview
               config={config}
+              options={options}
               uid="studio"
               label={`Live preview. ${textSummary}`}
               sample
@@ -241,7 +248,7 @@ function StudioEditor({ product, initial, editId }: { product: Product; initial:
         {pending && (
           <div role="alert" className="mb-6 rounded-md border border-warning bg-white p-4">
             <p className="text-[15px]">
-              Choosing <strong>{pendingLabel(pending)}</strong> also changes{" "}
+              Choosing <strong>{pendingLabel(pending, options)}</strong> also changes{" "}
               {pending.changes.map((c) => `${c.from} to ${c.label}`).join(" and ")}.
             </p>
             <div className="mt-3 flex gap-3">
@@ -564,12 +571,12 @@ function StudioEditor({ product, initial, editId }: { product: Product; initial:
   );
 }
 
-function pendingLabel(p: Pending) {
+function pendingLabel(p: Pending, options: OptionSet) {
   const lists: Partial<Record<keyof Configuration, { id: string; label: string }[]>> = {
-    shape: shapes,
-    border: borders,
-    flowers,
-    arrangement: arrangements,
+    shape: options.shape,
+    border: options.border,
+    flowers: options.flowers,
+    arrangement: options.arrangement,
   };
   return labelOf(lists[p.field] ?? [], p.value);
 }

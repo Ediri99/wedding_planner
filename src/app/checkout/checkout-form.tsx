@@ -8,8 +8,9 @@ import { PlatePreview } from "@/components/plate/plate-preview";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SelectField, TextArea, TextField } from "@/components/ui/field";
 import { bag, useBag } from "@/lib/bag";
-import { districts } from "@/lib/business";
+import { deliveryFeeFor, districts, type BusinessSettings } from "@/lib/business";
 import type { Product } from "@/lib/catalogue";
+import type { OptionSet } from "@/lib/options";
 import { formatEventDate, namesLine, priceBreakdown } from "@/lib/configure";
 import { formatLkr } from "@/lib/money";
 import { advanceFor } from "@/lib/orders/pricing";
@@ -20,13 +21,14 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 export function CheckoutForm({
   products,
-  deliveryFee,
+  options,
+  delivery: deliveryRules,
   pickup,
 }: {
   products: Product[];
-  deliveryFee: number;
-  pickup: { address: string; hours: string; placeholder: boolean };
-  termsVersion: string;
+  options: OptionSet;
+  delivery: Pick<BusinessSettings, "deliveryFee" | "districtFees">;
+  pickup: BusinessSettings["pickup"];
 }) {
   use(browser("The bag is stored in this browser."));
   const router = useRouter();
@@ -42,13 +44,15 @@ export function CheckoutForm({
   const lines = items
     .map((item) => {
       const product = products.find((p) => p.slug === item.slug);
-      return product ? { item, product, price: priceBreakdown(product, item.config) } : null;
+      return product ? { item, product, price: priceBreakdown(product, item.config, options) } : null;
     })
     .filter((l) => l !== null);
 
   const earliestEvent = lines.map((l) => l.item.config.eventDate).filter(Boolean).sort()[0] ?? "";
   const earliestNeeded = lines.map((l) => l.item.config.requiredDate).filter(Boolean).sort()[0] ?? "";
   const [fulfilment, setFulfilment] = useState(draft.fulfilment ?? "delivery");
+  const [district, setDistrict] = useState(draft.district ?? "");
+  const deliveryFee = deliveryFeeFor(deliveryRules, district);
   const [tomorrow] = useState(() => iso(new Date(Date.now() + 86400000)));
   const summaryRef = useRef<HTMLDivElement>(null);
 
@@ -164,7 +168,7 @@ export function CheckoutForm({
           <legend className="mb-4 font-serif text-[26px]">Delivery or pickup</legend>
           <div className="grid gap-3 sm:grid-cols-2" id="c-fulfilment">
             {[
-              { id: "delivery", label: "Islandwide delivery", hint: `Courier, ${formatLkr(deliveryFee)} (zone fee confirmed in your quote)` },
+              { id: "delivery", label: "Islandwide delivery", hint: `Courier, ${district ? `${formatLkr(deliveryFee)} to ${district}` : `from ${formatLkr(deliveryFee)}`} (confirmed in your quote)` },
               { id: "pickup", label: "Pickup", hint: `${pickup.address}. ${pickup.hours}.` },
             ].map((o) => (
               <label
@@ -192,7 +196,7 @@ export function CheckoutForm({
               <TextField id="c-line2" name="line2" label="Apartment, landmark (optional)" autoComplete="address-line2" defaultValue={draft.line2} />
               <div className="grid gap-5 sm:grid-cols-3">
                 <TextField id="c-city" name="city" label="Town or city" autoComplete="address-level2" required defaultValue={draft.city} error={fields.city} />
-                <SelectField id="c-district" name="district" label="District" required defaultValue={draft.district ?? ""} error={fields.district}>
+                <SelectField id="c-district" name="district" label="District" required defaultValue={draft.district ?? ""} error={fields.district} onChange={(e) => setDistrict(e.target.value)}>
                   <option value="" disabled>
                     Choose…
                   </option>
@@ -276,7 +280,7 @@ export function CheckoutForm({
           <ul className="mt-4 flex flex-col gap-4">
             {lines.map(({ item, product, price }) => (
               <li key={item.id} className="flex gap-3">
-                <PlatePreview config={item.config} uid={`co-${item.id}`} label="" viewBox="16 16 368 368" className="aspect-square w-16 shrink-0 rounded bg-beige" />
+                <PlatePreview config={item.config} options={options} uid={`co-${item.id}`} label="" viewBox="16 16 368 368" className="aspect-square w-16 shrink-0 rounded bg-beige" />
                 <div className="flex-1 text-[15px]">
                   <p className="text-label">
                     {product.name} {item.quantity > 1 && <span className="text-taupe-deep">× {item.quantity}</span>}

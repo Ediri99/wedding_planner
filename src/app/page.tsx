@@ -4,7 +4,8 @@ import { CollectionCard } from "@/components/product/collection-card";
 import { ProductCard } from "@/components/product/product-card";
 import { ButtonLink } from "@/components/ui/button";
 import { ChevronDownIcon } from "@/components/ui/icons";
-import { collections, getProduct, productsIn, visibleProducts } from "@/lib/catalogue";
+import { getProduct, productsIn, visibleProducts } from "@/lib/catalogue";
+import { getCatalogue } from "@/lib/catalogue-data";
 
 const steps = [
   { title: "Choose a design", body: "Start from a signature plate or describe something entirely your own." },
@@ -41,10 +42,12 @@ const faqs = [
  * Homepage (spec sections 23 and 24). Testimonials stay hidden until
  * genuine reviews exist.
  */
-export default function Home() {
-  const signature = visibleProducts().slice(0, 3);
-  const hero = getProduct("la-dentelle")!;
-  const studioExample = getProduct("rouge-damour")!;
+export default async function Home() {
+  const cat = await getCatalogue();
+  const all = visibleProducts(cat);
+  const signature = all.slice(0, 3);
+  const hero = getProduct(cat, "la-dentelle") ?? all[0];
+  const studioExample = getProduct(cat, "rouge-damour") ?? all[1] ?? all[0];
 
   return (
     <>
@@ -67,12 +70,16 @@ export default function Home() {
             </div>
           </div>
           <div className="col-span-4 lg:col-span-5 lg:col-start-8">
-            <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-beige md:aspect-[16/9] lg:aspect-[4/5]">
-              <ProductImage product={hero} uid="hero" className="h-full w-full" />
-              <span className="absolute bottom-3 left-3 rounded-sm border border-beige bg-white/90 px-2 py-0.5 text-caption text-taupe-deep">
-                Concept image · La Dentelle
-              </span>
-            </div>
+            {hero && (
+              <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-beige md:aspect-[16/9] lg:aspect-[4/5]">
+                <ProductImage product={hero} options={cat.options} uid="hero" priority className="h-full w-full" />
+                {hero.photos.length === 0 && (
+                  <span className="absolute bottom-3 left-3 rounded-sm border border-beige bg-white/90 px-2 py-0.5 text-caption text-taupe-deep">
+                    Concept image · {hero.name}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -89,16 +96,17 @@ export default function Home() {
         </div>
         <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 lg:gap-x-6">
           {signature.map((p) => (
-            <ProductCard key={p.code} product={p} />
+            <ProductCard key={p.code} product={p} options={cat.options} />
           ))}
         </div>
       </section>
 
+      {studioExample && (
       <section className="bg-beige/50 py-16 lg:py-24" aria-labelledby="personalise-heading">
         <div className="container-page grid-page items-center gap-y-10">
           <div className="col-span-4 lg:col-span-6">
             <div className="aspect-square overflow-hidden rounded-lg bg-beige shadow-soft">
-              <ProductImage product={studioExample} uid="home-studio" view="full" className="h-full w-full" />
+              <ProductImage product={studioExample} options={cat.options} uid="home-studio" view="concept" className="h-full w-full" />
             </div>
           </div>
           <div className="col-span-4 flex flex-col gap-5 lg:col-span-5 lg:col-start-8">
@@ -124,6 +132,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      )}
 
       <section className="container-page py-16 lg:py-24" aria-labelledby="collections-heading">
         <p className="text-eyebrow text-taupe-deep">Collections</p>
@@ -131,9 +140,9 @@ export default function Home() {
           Find your style
         </h2>
         <div className="grid gap-x-6 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
-          {collections.map((c) => {
-            const items = productsIn(c.slug);
-            return items[0] ? <CollectionCard key={c.slug} collection={c} cover={items[0]} count={items.length} /> : null;
+          {cat.collections.map((c) => {
+            const items = productsIn(cat, c.slug);
+            return items[0] ? <CollectionCard key={c.slug} collection={c} cover={items[0]} count={items.length} options={cat.options} /> : null;
           })}
         </div>
       </section>

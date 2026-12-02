@@ -6,7 +6,7 @@ import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { PlatePreview } from "@/components/plate/plate-preview";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
-import { business } from "@/lib/business";
+import { getCatalogue } from "@/lib/catalogue-data";
 import { formatLkr } from "@/lib/money";
 import { authorisedOrderId } from "@/lib/orders/access";
 import { amountDue, latestProofs, loadOrder, type OrderBundle } from "@/lib/orders/data";
@@ -40,6 +40,7 @@ async function OrderContent({ params, searchParams }: PageProps<"/orders/[ref]">
   if (!b) return <NoAccess />;
   const { order } = b;
   const current = stageIndex(order.status, order.held_from);
+  const cat = await getCatalogue();
 
   return (
     <div className="container-page py-10 lg:py-16">
@@ -97,7 +98,7 @@ async function OrderContent({ params, searchParams }: PageProps<"/orders/[ref]">
             <ul className="flex flex-col divide-y divide-beige border-y border-beige">
               {b.items.map((item) => (
                 <li key={item.id} className="flex gap-4 py-5">
-                  <PlatePreview config={item.config} uid={`o-${item.id}`} label="" viewBox="16 16 368 368" className="aspect-square w-24 shrink-0 rounded-md bg-beige sm:w-32" />
+                  <PlatePreview config={item.config} options={cat.options} uid={`o-${item.id}`} label="" viewBox="16 16 368 368" className="aspect-square w-24 shrink-0 rounded-md bg-beige sm:w-32" />
                   <div className="flex-1">
                     <p className="text-label">
                       {item.product_name} {item.quantity > 1 && `× ${item.quantity}`}
@@ -105,7 +106,7 @@ async function OrderContent({ params, searchParams }: PageProps<"/orders/[ref]">
                     <details className="mt-1 text-caption">
                       <summary className="cursor-pointer text-taupe-deep underline underline-offset-4">Design details</summary>
                       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
-                        {designDetails(item.config).map((d) => (
+                        {designDetails(item.config, cat.options).map((d) => (
                           <div key={d.label} className="contents">
                             <dt className="text-taupe-deep">{d.label}</dt>
                             <dd>{d.value}</dd>
@@ -161,13 +162,30 @@ async function OrderContent({ params, searchParams }: PageProps<"/orders/[ref]">
                 {order.address.city}, {order.address.district}
               </p>
             ) : (
-              <p>{business.pickup.address}</p>
+              <p>{cat.settings.pickup.address}</p>
             )}
+            {b.shipments.map((s) => (
+              <p key={s.id} className="mt-3">
+                {s.mode === "courier" ? `Sent by ${s.courier ?? "courier"}` : s.mode === "pickup" ? "Ready to collect" : "Hand delivery"}
+                {s.tracking_ref && (
+                  <>
+                    <br />
+                    Tracking number <strong>{s.tracking_ref}</strong>
+                  </>
+                )}
+                {s.note && (
+                  <>
+                    <br />
+                    {s.note}
+                  </>
+                )}
+              </p>
+            ))}
             <p className="mt-3 text-taupe-deep">Event {date(order.event_date)}</p>
             <p className="text-taupe-deep">Needed by {date(order.required_date)}</p>
           </div>
           <p className="text-caption text-taupe-deep">
-            Questions? Email {business.supportEmail} with your reference {order.public_ref}.
+            Questions? Email {cat.settings.supportEmail} with your reference {order.public_ref}.
           </p>
         </aside>
       </div>

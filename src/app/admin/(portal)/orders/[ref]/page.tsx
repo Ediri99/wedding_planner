@@ -4,13 +4,13 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { PlatePreview } from "@/components/plate/plate-preview";
 import { Badge } from "@/components/ui/badge";
-import { requireStaffPage } from "@/lib/admin/auth";
-import { business } from "@/lib/business";
+import { can, requireStaffPage } from "@/lib/admin/auth";
+import { getCatalogue } from "@/lib/catalogue-data";
 import { formatLkr } from "@/lib/money";
 import { latestProofs, loadOrder, orderIdByRef } from "@/lib/orders/data";
 import { designDetails } from "@/lib/orders/design";
 import { moveLabel, nextMoves, statusLabel } from "@/lib/orders/status";
-import { ActionForm, FileLink } from "../../action-form";
+import { ActionForm, FileLink } from "../../../action-form";
 import {
   addNote,
   fileLink,
@@ -19,9 +19,10 @@ import {
   transitionOrder,
   uploadProof,
   verifyPayment,
-} from "../../actions";
+} from "../../../actions";
+import { Skeleton } from "../../../ui";
 
-export const metadata: Metadata = { title: "Order", robots: { index: false } };
+export const metadata: Metadata = { title: "Order" };
 
 const input = "h-11 w-full rounded-md border border-taupe bg-white px-3 text-[15px]";
 const label = "flex flex-col gap-1 text-caption";
@@ -30,33 +31,37 @@ const when = (iso: string) =>
 
 export default function AdminOrderPage(props: PageProps<"/admin/orders/[ref]">) {
   return (
-    <div className="container-page py-10">
-      <Suspense fallback={<p className="text-taupe-deep">Loading order…</p>}>
-        <Workspace params={props.params} />
-      </Suspense>
-    </div>
+    <Suspense fallback={<Skeleton rows={8} />}>
+      <Workspace params={props.params} />
+    </Suspense>
   );
 }
 
 async function Workspace({ params }: { params: PageProps<"/admin/orders/[ref]">["params"] }) {
   await connection();
-  await requireStaffPage();
+  const staff = await requireStaffPage("orders");
   const { ref } = await params;
   const id = await orderIdByRef(ref);
   const b = id ? await loadOrder(id, { forCustomer: false }) : null;
   if (!b) return <p>Order not found.</p>;
   const { order, quote } = b;
+  const { settings, options } = await getCatalogue();
   const latest = latestProofs(b.proofs);
-  const canQuote = ["awaiting_review", "quoted", "awaiting_advance"].includes(order.status);
-  const canProof = ["design_preparation", "awaiting_approval", "revision_requested", "approved"].includes(order.status);
-  const moves = nextMoves(order.status, order.fulfilment);
+  const canQuote = can(staff.role, "quotes") && ["awaiting_review", "quoted", "awaiting_advance"].includes(order.status);
+  const canProof = can(staff.role, "proofs") && ["design_preparation", "awaiting_approval", "revision_requested", "approved"].includes(order.status);
+  const canPay = can(staff.role, "payments");
+  const canMove = can(staff.role, "fulfilment");
+  const isOwner = staff.role === "owner";
+  // Customer records restrict personal data by role (spec section 13): designers see names only.
+  const seesContact = staff.role !== "designer";
+  const moves = canMove ? nextMoves(order.status, order.fulfilment) : [];
   const today = new Date().toISOString().slice(0, 10);
 
   return (
     <div className="flex flex-col gap-8">
       <div>
         <Link href="/admin/orders" className="text-caption text-burgundy underline underline-offset-4">
-          All orders
+          Back to orders
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 style={{ fontSize: "var(--text-h2)" }}>{order.public_ref}</h1>
@@ -64,10 +69,17 @@ async function Workspace({ params }: { params: PageProps<"/admin/orders/[ref]">[
           <span className="text-caption text-taupe-deep">version {order.version}</span>
         </div>
         <p className="mt-2 text-[15px]">
-          {order.contact_name} · {order.contact_email} · {order.contact_phone} ·{" "}
-          {order.fulfilment === "delivery" && order.address
-            ? `${order.address.line1}, ${order.address.city}, ${order.address.district}`
-            : "Pickup"}
+          {order.contact_name}
+          {seesContact && (
+            <>
+              {" "}
+              · {order.contact_email} · {order.contact_phone} ·{" "}
+              {order.fulfilment === "delivery" && order.address
+                ? `${order.address.line1}${order.address.line2 ? `, ${order.address.line2}` : ""}, ${order.address.city}, ${order.address.district}`
+                : "Pickup"}
+            </>
+          )}
+          {!seesContact && ` · ${order.fulfilment === "delivery" ? "Delivery" : "Pickup"}`}
         </p>
         <p className="text-[15px] text-taupe-deep">
           Event {order.event_date} · needed by {order.required_date}
@@ -84,13 +96,13 @@ async function Workspace({ params }: { params: PageProps<"/admin/orders/[ref]">[
             return (
               <article key={item.id} className="rounded-lg border border-beige bg-white p-4">
                 <div className="flex gap-4">
-                  <PlatePreview config={item.config} uid={`a-${item.id}`} label="" viewBox="16 16 368 368" className="aspect-square w-28 shrink-0 rounded bg-beige" />
+                  <PlatePreview config={item.config} options={options} uid={`a-${item.id}`} label="" viewBox="16 16 368 368" className="aspect-square w-28 shrink-0 rounded bg-beige" />
                   <div className="flex-1 text-[15px]">
                     <p className="text-label">
                       {item.product_code} {item.product_name} × {item.quantity} · {formatLkr(item.line_total_minor)}
                     </p>
                     <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 text-caption">
-                      {designDetails(item.config).map((d) => (
+                      {designDetails(item.config, options).map((d) => (
                         <div key={d.label} className="contents">
                           <dt className="text-taupe-deep">{d.label}</dt>
                           <dd>{d.value}</dd>
@@ -171,11 +183,11 @@ async function Workspace({ params }: { params: PageProps<"/admin/orders/[ref]">[
                 </label>
                 <label className={label}>
                   Valid for (days)
-                  <input name="validDays" type="number" min={1} max={30} defaultValue={business.quoteValidDays} className={input} />
+                  <input name="validDays" type="number" min={1} max={30} defaultValue={settings.quoteValidDays} className={input} />
                 </label>
                 <label className={label}>
                   Revisions included
-                  <input name="revisions" type="number" min={0} max={10} defaultValue={business.revisionAllowance} className={input} />
+                  <input name="revisions" type="number" min={0} max={10} defaultValue={settings.revisionAllowance} className={input} />
                 </label>
                 <label className={`${label} col-span-2`}>
                   Note to customer
@@ -203,8 +215,8 @@ async function Workspace({ params }: { params: PageProps<"/admin/orders/[ref]">[
                     {p.verified_amount_minor !== null && ` · verified ${formatLkr(p.verified_amount_minor)}`}
                     {p.rejection_reason && ` · rejected: ${p.rejection_reason}`}
                   </p>
-                  {p.receipt_path && <FileLink open={fileLink.bind(null, "receipts", p.receipt_path)} label="Open receipt" />}
-                  {p.status === "submitted" && (
+                  {p.receipt_path && canPay && <FileLink open={fileLink.bind(null, "receipts", p.receipt_path)} label="Open receipt" />}
+                  {p.status === "submitted" && canPay && (
                     <div className="mt-3 grid gap-4 sm:grid-cols-2">
                       <ActionForm action={verifyPayment.bind(null, p.id)} submit="Verify against statement">
                         <label className={label}>
@@ -233,15 +245,35 @@ async function Workspace({ params }: { params: PageProps<"/admin/orders/[ref]">[
             </ul>
           </div>
 
+          {(canMove || isOwner) && (
           <div className="rounded-lg border border-beige bg-white p-4">
             <h2 className="mb-3" style={{ fontSize: "var(--text-h4)" }}>
               Move order
             </h2>
+            {b.shipments.length > 0 && (
+              <ul className="mb-4 flex flex-col gap-1 text-caption">
+                {b.shipments.map((sh) => (
+                  <li key={sh.id}>
+                    {sh.mode === "courier" ? `Dispatched by ${sh.courier ?? "courier"}` : "Ready for pickup"}
+                    {sh.tracking_ref && `, tracking ${sh.tracking_ref}`} · {sh.created_by}
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="flex flex-col gap-4">
               {moves.map((to) => (
                 <ActionForm key={to} action={transitionOrder.bind(null, order.id, order.version)} submit={moveLabel[to] ?? to}>
                   <input type="hidden" name="to" value={to} />
-                  {(to === "dispatched" || to === "pickup_ready") && b.money && b.money.outstanding > 0 && (
+                  {to === "dispatched" && (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input name="courier" required placeholder="Courier (e.g. Domex, Pronto)" className={input} />
+                      <input name="tracking" placeholder="Tracking number" className={input} />
+                    </div>
+                  )}
+                  {(to === "dispatched" || to === "pickup_ready") && (
+                    <input name="shipmentNote" placeholder="Note for the customer (optional)" className={input} />
+                  )}
+                  {(to === "dispatched" || to === "pickup_ready") && isOwner && b.money && b.money.outstanding > 0 && (
                     <>
                       <label className="flex gap-2 text-caption">
                         <input type="checkbox" name="exception" /> Owner-authorised exception: dispatch before balance is verified
@@ -263,7 +295,7 @@ async function Workspace({ params }: { params: PageProps<"/admin/orders/[ref]">[
                   </ActionForm>
                 )
               )}
-              {!["completed", "cancelled", "delivered"].includes(order.status) && (
+              {isOwner && !["completed", "cancelled", "delivered"].includes(order.status) && (
                 <ActionForm
                   action={transitionOrder.bind(null, order.id, order.version)}
                   submit="Cancel order"
@@ -276,6 +308,8 @@ async function Workspace({ params }: { params: PageProps<"/admin/orders/[ref]">[
               )}
             </div>
           </div>
+
+          )}
 
           <div className="rounded-lg border border-beige bg-white p-4">
             <h2 className="mb-3" style={{ fontSize: "var(--text-h4)" }}>

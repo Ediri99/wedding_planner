@@ -113,6 +113,16 @@ export type OrderEvent = {
   created_at: string;
 };
 
+export type Shipment = {
+  id: string;
+  mode: "courier" | "pickup" | "hand_delivery";
+  courier: string | null;
+  tracking_ref: string | null;
+  note: string | null;
+  created_by: string;
+  created_at: string;
+};
+
 export type OrderBundle = {
   order: Order;
   items: OrderItem[];
@@ -121,6 +131,7 @@ export type OrderBundle = {
   proofs: Proof[];
   decisions: ProofDecision[];
   events: OrderEvent[];
+  shipments: Shipment[];
   money: { total: number; advance: number; credited: number; outstanding: number } | null;
 };
 
@@ -134,7 +145,7 @@ export async function loadOrder(id: string, { forCustomer }: { forCustomer: bool
   let eventsQuery = client.from("order_events").select("*").eq("order_id", id).order("created_at");
   if (forCustomer) eventsQuery = eventsQuery.eq("internal", false);
 
-  const [items, quote, payments, proofs, decisions, events, money] = await Promise.all([
+  const [items, quote, payments, proofs, decisions, events, money, shipments] = await Promise.all([
     client.from("order_items").select("*").eq("order_id", id).order("position"),
     o.current_quote_id
       ? client.from("quotes").select("*").eq("id", o.current_quote_id).maybeSingle()
@@ -144,6 +155,7 @@ export async function loadOrder(id: string, { forCustomer }: { forCustomer: bool
     client.from("proof_decisions").select("*").eq("order_id", id).order("created_at"),
     eventsQuery,
     client.rpc("order_money" as never, { p_order: id } as never),
+    client.from("shipments").select("*").eq("order_id", id).order("created_at"),
   ]);
 
   const m = ((money.data as unknown[] | null) ?? [])[0] as
@@ -158,6 +170,7 @@ export async function loadOrder(id: string, { forCustomer }: { forCustomer: bool
     proofs: (proofs.data ?? []) as Proof[],
     decisions: (decisions.data ?? []) as ProofDecision[],
     events: (events.data ?? []) as OrderEvent[],
+    shipments: (shipments.data ?? []) as Shipment[],
     money: m
       ? { total: m.total_minor, advance: m.advance_minor, credited: m.credited_minor, outstanding: m.outstanding_minor }
       : null,

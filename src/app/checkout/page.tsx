@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { business } from "@/lib/business";
 import { visibleProducts } from "@/lib/catalogue";
+import { getCatalogue } from "@/lib/catalogue-data";
 import { CheckoutForm } from "./checkout-form";
 
 export const metadata: Metadata = { title: "Checkout", robots: { index: false } };
 
 /** Checkout (spec section 31): submit a pre-order for capacity review. */
-export default function CheckoutPage() {
+export default async function CheckoutPage() {
+  const cat = await getCatalogue();
   return (
     <div className="container-page py-10 lg:py-16">
       <Breadcrumbs items={[{ label: "Bag", href: "/bag" }, { label: "Checkout" }]} />
@@ -26,10 +27,10 @@ export default function CheckoutPage() {
         }
       >
         <CheckoutForm
-          products={visibleProducts()}
-          deliveryFee={business.deliveryFee}
-          pickup={business.pickup}
-          termsVersion={business.termsVersion}
+          products={visibleProducts(cat)}
+          options={cat.options}
+          delivery={cat.settings}
+          pickup={cat.settings.pickup}
         />
       </Suspense>
     </div>

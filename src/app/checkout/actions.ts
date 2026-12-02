@@ -1,7 +1,8 @@
 "use server";
 
 import { randomInt } from "node:crypto";
-import { business, districts } from "@/lib/business";
+import { deliveryFeeFor, districts } from "@/lib/business";
+import { getCatalogue } from "@/lib/catalogue-data";
 import { customerActor, grantSession, issueLinkToken } from "@/lib/orders/access";
 import { advanceFor, priceItem, type PricedItem } from "@/lib/orders/pricing";
 import { accessUrl, notify } from "@/lib/notify";
@@ -64,13 +65,14 @@ export async function submitOrder(_prev: CheckoutState, form: FormData): Promise
 
   // Re-price every item from the catalogue; anything sent from the browser other
   // than the design choices and quantity is ignored.
+  const cat = await getCatalogue();
   const priced: PricedItem[] = [];
   try {
     const raw = JSON.parse(get("items") || "[]") as { slug?: unknown; config?: unknown; quantity?: unknown }[];
     if (!Array.isArray(raw) || raw.length === 0) return { message: "Your bag is empty." };
     if (raw.length > 20) return { message: "Please split very large orders, or contact us." };
     for (const r of raw) {
-      const res = priceItem(String(r.slug ?? ""), r.config, r.quantity);
+      const res = priceItem(cat, String(r.slug ?? ""), r.config, r.quantity);
       if (!res.ok) return { message: res.error, fields };
       priced.push(res.item);
     }
@@ -80,7 +82,7 @@ export async function submitOrder(_prev: CheckoutState, form: FormData): Promise
 
   if (Object.keys(fields).length) return { message: "Please check the highlighted fields.", fields };
 
-  const delivery = fulfilment === "delivery" ? business.deliveryFee : 0;
+  const delivery = fulfilment === "delivery" ? deliveryFeeFor(cat.settings, address?.district) : 0;
   const subtotal = priced.reduce((s, i) => s + i.lineTotal, 0);
   const advance = advanceFor(priced.map((i) => ({ lineTotal: i.lineTotal, advancePercent: i.product.advancePercent })), delivery);
   const items = priced.map((i) => ({
@@ -113,8 +115,8 @@ export async function submitOrder(_prev: CheckoutState, form: FormData): Promise
           estimate_delivery_minor: delivery,
           estimate_total_minor: subtotal + delivery,
           estimate_advance_minor: advance,
-          pricing_version: business.pricingVersion,
-          terms_version: business.termsVersion,
+          pricing_version: cat.pricingVersion,
+          terms_version: cat.settings.termsVersion,
           marketing_opt_in: form.get("marketing") === "on",
         },
         p_items: items,

@@ -1,18 +1,6 @@
 import type { Product } from "./catalogue";
 import type { MinorUnits } from "./money";
-import {
-  arrangements,
-  borders,
-  extras,
-  flowers,
-  holders,
-  letteringFinishes,
-  mirrors,
-  shapes,
-  sizes,
-  type Configuration,
-  type Option,
-} from "./options";
+import type { Configuration, Option, OptionGroup, OptionSet } from "./options";
 
 export function defaultConfiguration(product: Product): Configuration {
   return {
@@ -89,7 +77,7 @@ export function dependentChanges(
 
 export type PriceLine = { label: string; amount: MinorUnits };
 
-function charge(product: Product, list: Option[], id: string, prefix = ""): PriceLine | null {
+function charge(product: Product, list: readonly Option[], id: string, prefix = ""): PriceLine | null {
   const option = list.find((o) => o.id === id);
   if (!option || option.price === 0 || product.included.includes(id)) return null;
   return { label: `${prefix}${option.label}`, amount: option.price };
@@ -100,18 +88,25 @@ function charge(product: Product, list: Option[], id: string, prefix = ""): Pric
  * and discounts are added at checkout. This runs on the client for the
  * preview only; the server recalculates and ignores client totals.
  */
-export function priceBreakdown(product: Product, config: Configuration) {
+const pricedGroups: [OptionGroup, string][] = [
+  ["size", ""],
+  ["shape", "Shape: "],
+  ["mirror", ""],
+  ["flowers", ""],
+  ["arrangement", "Arrangement: "],
+  ["border", "Border: "],
+  ["holder", ""],
+  ["holderColour", "Holder colour: "],
+  ["font", "Font: "],
+  ["letteringColour", "Lettering colour: "],
+  ["finish", "Lettering: "],
+];
+
+export function priceBreakdown(product: Product, config: Configuration, options: OptionSet) {
   const lines: PriceLine[] = [{ label: `${product.name} base price`, amount: product.basePrice }];
   const optional = [
-    charge(product, sizes, config.size),
-    charge(product, shapes, config.shape, "Shape: "),
-    charge(product, mirrors, config.mirror),
-    charge(product, flowers, config.flowers),
-    charge(product, arrangements, config.arrangement, "Arrangement: "),
-    charge(product, borders, config.border, "Border: "),
-    charge(product, holders, config.holder),
-    charge(product, letteringFinishes, config.finish, "Lettering: "),
-    ...config.extras.map((id) => charge(product, extras, id)),
+    ...pricedGroups.map(([group, prefix]) => charge(product, options[group], String(config[group]), prefix)),
+    ...config.extras.map((id) => charge(product, options.extras, id)),
   ];
   for (const line of optional) if (line) lines.push(line);
   const total = lines.reduce((sum, l) => sum + l.amount, 0);

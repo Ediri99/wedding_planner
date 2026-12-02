@@ -10,20 +10,20 @@ import { bag, useBag, type BagItem } from "@/lib/bag";
 import type { Product } from "@/lib/catalogue";
 import { formatEventDate, namesLine, priceBreakdown } from "@/lib/configure";
 import { formatLkr } from "@/lib/money";
-import { borders, flowers, holders, labelOf, shapes } from "@/lib/options";
+import { labelOf, type OptionSet } from "@/lib/options";
 
 /**
  * Shopping bag (spec section 30). Prices are recalculated from the current
  * catalogue on every render rather than trusted from storage; in the real
  * build the server revalidates them again at checkout.
  */
-export function BagView({ products }: { products: Product[] }) {
+export function BagView({ products, options }: { products: Product[]; options: OptionSet }) {
   use(browser("The bag is stored in this browser."));
   const items = useBag();
   const lines = items
     .map((item) => {
       const product = products.find((p) => p.slug === item.slug);
-      return product ? { item, product, price: priceBreakdown(product, item.config) } : null;
+      return product ? { item, product, price: priceBreakdown(product, item.config, options) } : null;
     })
     .filter((l) => l !== null);
   const unavailable = items.length - lines.length;
@@ -53,7 +53,7 @@ export function BagView({ products }: { products: Product[] }) {
         )}
         <ul className="flex flex-col divide-y divide-beige border-y border-beige">
           {lines.map(({ item, product, price }) => (
-            <BagLine key={item.id} item={item} product={product} total={price.total} breakdown={price.lines} />
+            <BagLine key={item.id} item={item} product={product} options={options} total={price.total} breakdown={price.lines} />
           ))}
         </ul>
       </div>
@@ -100,11 +100,13 @@ export function BagView({ products }: { products: Product[] }) {
 function BagLine({
   item,
   product,
+  options,
   total,
   breakdown,
 }: {
   item: BagItem;
   product: Product;
+  options: OptionSet;
   total: number;
   breakdown: { label: string; amount: number }[];
 }) {
@@ -112,10 +114,10 @@ function BagLine({
   const c = item.config;
   const names = namesLine(c);
   const details = [
-    labelOf(shapes, c.shape),
-    labelOf(flowers, c.flowers),
-    labelOf(borders, c.border),
-    labelOf(holders, c.holder),
+    labelOf(options.shape, c.shape),
+    labelOf(options.flowers, c.flowers),
+    labelOf(options.border, c.border),
+    labelOf(options.holder, c.holder),
   ];
   return (
     <li className="flex gap-4 py-6 sm:gap-6">
@@ -124,7 +126,7 @@ function BagLine({
         className="block w-28 shrink-0 self-start overflow-hidden rounded-md bg-beige sm:w-36"
         aria-label={`Edit ${product.name} for ${names}`}
       >
-        <PlatePreview config={c} uid={`bag-${item.id}`} label="" viewBox="16 16 368 368" className="aspect-square w-full" />
+        <PlatePreview config={c} options={options} uid={`bag-${item.id}`} label="" viewBox="16 16 368 368" className="aspect-square w-full" />
       </Link>
       <div className="flex flex-1 flex-col gap-2">
         <div className="flex flex-wrap items-start justify-between gap-2">

@@ -3,10 +3,11 @@ import { lkr, type MinorUnits } from "./money";
 /**
  * Customization options for the studio (spec section 09).
  *
- * All charges are ILLUSTRATIVE prototype values. Only the border (LKR 400) and
- * lettering (LKR 300) upgrades come from the spec's worked example; the rest
- * are placeholders for the owner to replace once costing is done. In the real
- * build these live in the options table and are edited from the admin.
+ * The live values (labels, prices, which are offered) are in the
+ * `option_values` table and edited from /admin/options. The lists below are
+ * the original prototype values: they seeded that table, and the preview
+ * falls back to them for colours when no catalogue is passed in. All charges
+ * are ILLUSTRATIVE until the owner confirms costing.
  */
 export type Option = {
   id: string;
@@ -14,6 +15,8 @@ export type Option = {
   /** Charge when chosen, unless the product includes it in its base price. */
   price: MinorUnits;
   hint?: string;
+  /** Hidden from customers when false; kept so old designs still read correctly. */
+  active?: boolean;
 };
 
 export type Swatch = Option & { color: string };
@@ -146,6 +149,81 @@ export type Configuration = {
   referenceFile: string;
   requiredDate: string;
 };
+
+/** Every option list, keyed by the design field it sets. */
+export type OptionSet = {
+  size: Option[];
+  shape: Option[];
+  mirror: Swatch[];
+  flowers: Option[];
+  arrangement: Option[];
+  border: Option[];
+  holder: Option[];
+  holderColour: Swatch[];
+  letteringStyle: Option[];
+  font: Option[];
+  letteringColour: Swatch[];
+  finish: Option[];
+  quotation: Option[];
+  religious: Option[];
+  extras: Option[];
+};
+export type OptionGroup = keyof OptionSet;
+
+const free = (list: readonly { id: string; label: string }[]): Option[] => list.map((o) => ({ ...o, price: 0 }));
+
+export const defaultOptions: OptionSet = {
+  size: sizes,
+  shape: shapes,
+  mirror: mirrors,
+  flowers,
+  arrangement: arrangements,
+  border: borders,
+  holder: holders,
+  holderColour: holderColours,
+  letteringStyle: letteringStyles,
+  font: fonts,
+  letteringColour: letteringColours,
+  finish: letteringFinishes,
+  quotation: free(quotations),
+  religious: free(religiousWordings),
+  extras,
+};
+
+/**
+ * How each group behaves in the admin. The preview draws shapes, mirrors,
+ * flowers, borders, holders and fonts from code, so those groups can be
+ * repriced, renamed or hidden but not added to without a code change.
+ * Colours, wording and extras can be added freely. `fallback` ids are the
+ * studio's starting choices and always stay available.
+ */
+export const optionGroups: {
+  key: OptionGroup;
+  label: string;
+  priced: boolean;
+  swatch: boolean;
+  addable: boolean;
+  fallback: string[];
+}[] = [
+  { key: "size", label: "Mirror size", priced: true, swatch: false, addable: false, fallback: ["10in"] },
+  { key: "shape", label: "Shape", priced: true, swatch: false, addable: false, fallback: ["round"] },
+  { key: "mirror", label: "Mirror finish", priced: true, swatch: true, addable: false, fallback: ["silver"] },
+  { key: "flowers", label: "Flowers", priced: true, swatch: false, addable: false, fallback: ["none"] },
+  { key: "arrangement", label: "Flower arrangement", priced: true, swatch: false, addable: false, fallback: ["crescent"] },
+  { key: "border", label: "Border", priced: true, swatch: false, addable: false, fallback: ["classic"] },
+  { key: "holder", label: "Ring holders", priced: true, swatch: false, addable: false, fallback: [] },
+  { key: "holderColour", label: "Holder colour", priced: true, swatch: true, addable: true, fallback: ["ivory"] },
+  { key: "letteringStyle", label: "Lettering style", priced: false, swatch: false, addable: false, fallback: ["names", "initials"] },
+  { key: "font", label: "Font", priced: true, swatch: false, addable: false, fallback: ["script"] },
+  { key: "letteringColour", label: "Lettering colour", priced: true, swatch: true, addable: true, fallback: ["espresso"] },
+  { key: "finish", label: "Lettering finish", priced: true, swatch: false, addable: false, fallback: ["standard"] },
+  { key: "quotation", label: "Quotations", priced: false, swatch: false, addable: true, fallback: ["none", "custom"] },
+  { key: "religious", label: "Religious or cultural wording", priced: false, swatch: false, addable: true, fallback: ["none", "custom"] },
+  { key: "extras", label: "Extras", priced: true, swatch: false, addable: true, fallback: [] },
+];
+
+/** Options a customer can pick now. */
+export const offered = <T extends Option>(list: T[]) => list.filter((o) => o.active !== false);
 
 export const MAX_NAME = 18;
 export const MAX_QUOTE = 60;

@@ -6,15 +6,17 @@ import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { ProductCard } from "@/components/product/product-card";
 import { BespokeInvitation } from "@/components/product/bespoke-invitation";
 import { ButtonLink } from "@/components/ui/button";
-import { collections, getCollection, productsIn, visibleProducts } from "@/lib/catalogue";
+import { getCollection, productsIn, visibleProducts } from "@/lib/catalogue";
+import { getCatalogue } from "@/lib/catalogue-data";
 
-export function generateStaticParams() {
-  return collections.map((c) => ({ slug: c.slug }));
+export async function generateStaticParams() {
+  const cat = await getCatalogue();
+  return cat.collections.map((c) => ({ slug: c.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/collections/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const c = getCollection(slug);
+  const c = getCollection(await getCatalogue(), slug);
   return c ? { title: `${c.name} collection`, description: c.description } : {};
 }
 
@@ -30,10 +32,11 @@ export default function CollectionPage({ params }: PageProps<"/collections/[slug
 
 async function CollectionContent({ params }: { params: PageProps<"/collections/[slug]">["params"] }) {
   const { slug } = await params;
-  const collection = getCollection(slug);
+  const cat = await getCatalogue();
+  const collection = getCollection(cat, slug);
   if (!collection) notFound();
-  const items = productsIn(slug);
-  const related = visibleProducts().filter((p) => p.collection !== slug).slice(0, 3);
+  const items = productsIn(cat, slug);
+  const related = visibleProducts(cat).filter((p) => p.collection !== slug).slice(0, 3);
 
   return (
     <>
@@ -61,7 +64,7 @@ async function CollectionContent({ params }: { params: PageProps<"/collections/[
         ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 lg:gap-x-6">
             {items.map((p) => (
-              <ProductCard key={p.code} product={p} />
+              <ProductCard key={p.code} product={p} options={cat.options} />
             ))}
           </div>
         )}
@@ -73,7 +76,7 @@ async function CollectionContent({ params }: { params: PageProps<"/collections/[
         </h2>
         <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 lg:gap-x-6">
           {related.map((p) => (
-            <ProductCard key={p.code} product={p} />
+            <ProductCard key={p.code} product={p} options={cat.options} />
           ))}
         </div>
       </section>

@@ -1,13 +1,6 @@
 import type { ReactNode } from "react";
 import { formatEventDate } from "@/lib/configure";
-import {
-  holderColours,
-  letteringColours,
-  quotations,
-  religiousWordings,
-  type Configuration,
-  type ShapeId,
-} from "@/lib/options";
+import { defaultOptions, type Configuration, type OptionSet, type ShapeId } from "@/lib/options";
 import { C, fitNames, isRtl, outlinePath, outlinePoint, pointsAlong } from "./geometry";
 
 /**
@@ -27,8 +20,11 @@ export function PlatePreview({
   viewBox = "0 0 400 400",
   backdrop = true,
   className,
+  options = defaultOptions,
 }: {
   config: Configuration;
+  /** Live option colours and wording (defaults to the original values). */
+  options?: OptionSet;
   /** Unique per instance on a page, for gradient and clip ids. */
   uid: string;
   label: string;
@@ -43,8 +39,8 @@ export function PlatePreview({
   const id = (s: string) => `${uid}-${s}`;
   const shape = config.shape;
   const mirror = mirrorTones[config.mirror] ?? mirrorTones.silver;
-  const holderFill = holderColours.find((h) => h.id === config.holderColour)?.color ?? "#f4eee2";
-  const ink = letteringColours.find((c) => c.id === config.letteringColour)?.color ?? "#302822";
+  const holderFill = options.holderColour.find((h) => h.id === config.holderColour)?.color ?? "#f4eee2";
+  const ink = options.letteringColour.find((c) => c.id === config.letteringColour)?.color ?? "#302822";
   const scale = config.size === "12in" ? 1 : 0.94;
 
   return (
@@ -125,7 +121,7 @@ export function PlatePreview({
           <Holders holder={config.holder} fill={holderFill} gold={`url(#${id("gold")})`} pearl={`url(#${id("pearl")})`} />
         </g>
 
-        <Lettering config={config} ink={ink} sample={sample} ghost={ghost} lift={config.finish === "mirror" ? `url(#${id("lift")})` : undefined} />
+        <Lettering config={config} options={options} ink={ink} sample={sample} ghost={ghost} lift={config.finish === "mirror" ? `url(#${id("lift")})` : undefined} />
       </g>
     </svg>
   );
@@ -387,12 +383,14 @@ const fontFamily: Record<string, string> = {
 
 function Lettering({
   config,
+  options,
   ink,
   sample,
   ghost,
   lift,
 }: {
   config: Configuration;
+  options: OptionSet;
   ink: string;
   sample: boolean;
   ghost: boolean;
@@ -405,13 +403,13 @@ function Lettering({
       ? config.customQuotation.trim()
       : config.quotation === "none"
         ? ""
-        : (quotations.find((q) => q.id === config.quotation)?.label ?? "");
+        : (options.quotation.find((q) => q.id === config.quotation)?.label ?? "");
   const religious =
     config.religious === "custom"
       ? config.customReligious.trim()
       : config.religious === "none"
         ? ""
-        : (religiousWordings.find((r) => r.id === config.religious)?.label ?? "");
+        : (options.religious.find((r) => r.id === config.religious)?.label ?? "");
   const top = outlinePoint(config.shape, 0, 0).y;
   const modern = config.font === "modern";
   const nameY = config.shape === "heart" ? 162 : 152;

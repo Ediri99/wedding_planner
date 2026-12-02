@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
-import { business } from "@/lib/business";
+import { getSettings } from "@/lib/catalogue-data";
 import { formatLkr } from "@/lib/money";
 import { authorisedOrderId } from "@/lib/orders/access";
 import { amountDue, loadOrder } from "@/lib/orders/data";
@@ -90,7 +90,7 @@ async function PayContent({ params, searchParams }: PageProps<"/orders/[ref]/pay
         kind={due.kind}
         amount={formatLkr(due.amount)}
         reference={reference}
-        bank={business.bank}
+        bank={(await getSettings()).bank}
         gateway={gateway ? gateway.mode : null}
       />
     </div>

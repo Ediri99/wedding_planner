@@ -3,24 +3,30 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageSkeleton } from "@/components/layout/page-skeleton";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { ProductImage } from "@/components/plate/product-image";
+import { ProductImage, showsConcept } from "@/components/plate/product-image";
 import { ProductCard } from "@/components/product/product-card";
 import { WishlistToggle } from "@/components/product/wishlist-toggle";
 import { Badge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { ChevronDownIcon } from "@/components/ui/icons";
 import { getCollection, getProduct, visibleProducts } from "@/lib/catalogue";
+import { getCatalogue } from "@/lib/catalogue-data";
 import { formatLkr } from "@/lib/money";
 import { Gallery } from "./gallery";
 
-export function generateStaticParams() {
-  return visibleProducts().map((p) => ({ slug: p.slug }));
+export async function generateStaticParams() {
+  return visibleProducts(await getCatalogue()).map((p) => ({ slug: p.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps<"/shop/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const p = getProduct(slug);
-  return p ? { title: `${p.name} ring plate`, description: p.description } : {};
+  const p = getProduct(await getCatalogue(), slug);
+  if (!p) return {};
+  return {
+    title: p.seoTitle || `${p.name} ring plate`,
+    description: p.seoDescription || p.description,
+    openGraph: p.photos[0] ? { images: [{ url: p.photos[0].url, alt: p.photos[0].alt }] } : undefined,
+  };
 }
 
 const sections = [
@@ -50,10 +56,11 @@ export default function ProductPage({ params }: PageProps<"/shop/[slug]">) {
 
 async function ProductContent({ params }: { params: PageProps<"/shop/[slug]">["params"] }) {
   const { slug } = await params;
-  const product = getProduct(slug);
+  const cat = await getCatalogue();
+  const product = getProduct(cat, slug);
   if (!product) notFound();
-  const collection = getCollection(product.collection);
-  const related = visibleProducts()
+  const collection = getCollection(cat, product.collection);
+  const related = visibleProducts(cat)
     .filter((p) => p.slug !== slug)
     .sort((a, b) => Number(b.collection === product.collection) - Number(a.collection === product.collection))
     .slice(0, 3);
@@ -65,12 +72,22 @@ async function ProductContent({ params }: { params: PageProps<"/shop/[slug]">["p
     holders: "Ring holders",
     detail: "Edge and flowers",
   } as const;
-  const views = (["full", "lettering", "holders", "detail"] as const).map((view) => ({
-    label: labels[view],
-    image: <ProductImage product={product} view={view} uid={`${product.code}-${view}-main`} className="h-full w-full" />,
-    thumb: <ProductImage product={product} view={view} uid={`${product.code}-${view}-thumb`} className="h-full w-full" />,
-    zoom: <ProductImage product={product} view={view} uid={`${product.code}-${view}-zoom`} className="h-full w-full" />,
-  }));
+  const o = cat.options;
+  // Photographs first when the owner has added them; otherwise the concept views.
+  const views =
+    product.photos.length > 0
+      ? product.photos.slice(0, 8).map((ph, i) => ({
+          label: ph.alt || `Photo ${i + 1}`,
+          image: <ProductImage product={product} photo={i} priority={i === 0} className="h-full w-full" />,
+          thumb: <ProductImage product={product} photo={i} className="h-full w-full" />,
+          zoom: <ProductImage product={product} photo={i} className="h-full w-full object-contain" />,
+        }))
+      : (["full", "lettering", "holders", "detail"] as const).map((view) => ({
+          label: labels[view],
+          image: <ProductImage product={product} options={o} view={view} uid={`${product.code}-${view}-main`} className="h-full w-full" />,
+          thumb: <ProductImage product={product} options={o} view={view} uid={`${product.code}-${view}-thumb`} className="h-full w-full" />,
+          zoom: <ProductImage product={product} options={o} view={view} uid={`${product.code}-${view}-zoom`} className="h-full w-full" />,
+        }));
 
   return (
     <>
@@ -79,7 +96,7 @@ async function ProductContent({ params }: { params: PageProps<"/shop/[slug]">["p
         <div className="grid-page mt-6 gap-y-10">
           <div className="col-span-4 lg:col-span-7">
             <Gallery views={views} name={product.name} />
-            {product.isConcept && (
+            {showsConcept(product) && (
               <p className="mt-3 text-caption text-taupe-deep">
                 Concept illustration. Photographs of the finished plate will replace it; each piece is
                 handmade, so colours and details vary slightly.
@@ -91,7 +108,7 @@ async function ProductContent({ params }: { params: PageProps<"/shop/[slug]">["p
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 {collection && <Badge>{collection.name}</Badge>}
-                {product.isConcept && <Badge tone="concept">Concept image</Badge>}
+                {showsConcept(product) && <Badge tone="concept">Concept image</Badge>}
               </div>
               <h1 className="mt-2">{product.name}</h1>
               <p className="text-caption text-taupe-deep">{product.code}</p>
@@ -161,7 +178,7 @@ async function ProductContent({ params }: { params: PageProps<"/shop/[slug]">["p
         </h2>
         <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 lg:gap-x-6">
           {related.map((p) => (
-            <ProductCard key={p.code} product={p} />
+            <ProductCard key={p.code} product={p} options={o} />
           ))}
         </div>
       </section>

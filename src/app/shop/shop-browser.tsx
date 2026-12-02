@@ -7,6 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { FilterIcon, SearchIcon } from "@/components/ui/icons";
 import type { Collection, Product } from "@/lib/catalogue";
+import type { OptionSet } from "@/lib/options";
 import { lkr } from "@/lib/money";
 
 const PAGE = 6;
@@ -28,7 +29,15 @@ const sorts = [
  * Product listing (spec section 25). Search, filters and sort live in the
  * URL so a filtered view can be shared or bookmarked.
  */
-export function ShopBrowser({ products, collections }: { products: Product[]; collections: Collection[] }) {
+export function ShopBrowser({
+  products,
+  collections,
+  options,
+}: {
+  products: Product[];
+  collections: Collection[];
+  options: OptionSet;
+}) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -210,7 +219,7 @@ export function ShopBrowser({ products, collections }: { products: Product[]; co
           <>
             <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 lg:gap-x-6">
               {results.slice(0, shown).map((p) => (
-                <ProductCard key={p.code} product={p} />
+                <ProductCard key={p.code} product={p} options={options} />
               ))}
             </div>
             {results.length > shown && (

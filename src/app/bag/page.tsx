@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { visibleProducts } from "@/lib/catalogue";
+import { getCatalogue } from "@/lib/catalogue-data";
 import { BagView } from "./bag-view";
 
 export const metadata: Metadata = { title: "Your bag", robots: { index: false } };
 
-export default function BagPage() {
+export default async function BagPage() {
+  const cat = await getCatalogue();
   return (
     <div className="container-page py-10 lg:py-16">
       <h1 className="mb-10">Your bag</h1>
@@ -17,7 +19,7 @@ export default function BagPage() {
           </div>
         }
       >
-        <BagView products={visibleProducts()} />
+        <BagView products={visibleProducts(cat)} options={cat.options} />
       </Suspense>
     </div>
   );

@@ -1,24 +1,26 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { WishlistToggle } from "@/components/product/wishlist-toggle";
-import { ProductImage } from "@/components/plate/product-image";
+import { ProductImage, showsConcept } from "@/components/plate/product-image";
 import { formatLkr } from "@/lib/money";
 import type { Product } from "@/lib/catalogue";
+import type { OptionSet } from "@/lib/options";
 
 /**
  * Product card: 4:5 image, name, price, concept label and wishlist toggle.
  * The whole card is clickable through a stretched link, and the wishlist
  * button sits above it, so no interactive element is nested in another.
  */
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, options }: { product: Product; options?: OptionSet }) {
   return (
     <article className="group relative flex flex-col gap-3">
       <div className="relative aspect-[4/5] overflow-hidden rounded-lg bg-beige">
         <ProductImage
           product={product}
+          options={options}
           className="h-full w-full transition-transform duration-500 group-hover:scale-[1.03]"
         />
-        {product.isConcept && (
+        {showsConcept(product) && (
           <Badge tone="concept" className="absolute bottom-3 left-3">
             Concept image
           </Badge>

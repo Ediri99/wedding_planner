@@ -2,7 +2,7 @@
 
 import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
-import { business } from "@/lib/business";
+import { getSettings } from "@/lib/catalogue-data";
 import { authorisedOrderId, customerActor } from "@/lib/orders/access";
 import { loadOrder } from "@/lib/orders/data";
 import { notify, orderUrl } from "@/lib/notify";
@@ -92,7 +92,7 @@ export async function startOnlinePayment(
       last_name: rest.join(" ") || "-",
       email: b.order.contact_email,
       phone: b.order.contact_phone,
-      address: a ? [a.line1, a.line2].filter(Boolean).join(", ") : business.pickup.address,
+      address: a ? [a.line1, a.line2].filter(Boolean).join(", ") : (await getSettings()).pickup.address,
       city: a?.city ?? "Colombo",
       country: "Sri Lanka",
       custom_1: ref,

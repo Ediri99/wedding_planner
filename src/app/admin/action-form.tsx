@@ -11,6 +11,8 @@ export function ActionForm({
   children,
   variant = "primary",
   confirm,
+  confirmIf,
+  resetOnSuccess = true,
   className,
 }: {
   action: (form: FormData) => Promise<AdminResult>;
@@ -18,6 +20,10 @@ export function ActionForm({
   children?: ReactNode;
   variant?: "primary" | "secondary";
   confirm?: string;
+  /** Asks only when the form's values call for it, e.g. archiving. */
+  confirmIf?: (form: FormData) => string | null;
+  /** Clear the fields after success (off for edit forms, which re-render with saved values). */
+  resetOnSuccess?: boolean;
   className?: string;
 }) {
   const [pending, start] = useTransition();
@@ -31,8 +37,9 @@ export function ActionForm({
       className={className ?? "flex flex-col gap-3"}
       onSubmit={(e) => {
         e.preventDefault();
-        if (confirm && !window.confirm(confirm)) return;
         const data = new FormData(e.currentTarget);
+        const question = confirm ?? confirmIf?.(data);
+        if (question && !window.confirm(question)) return;
         setError(undefined);
         setDone(false);
         start(async () => {
@@ -40,7 +47,7 @@ export function ActionForm({
           if (res.error) setError(res.error);
           else {
             setDone(true);
-            ref.current?.reset();
+            if (resetOnSuccess) ref.current?.reset();
           }
         });
       }}
@@ -52,7 +59,7 @@ export function ActionForm({
         </Button>
         {done && !error && (
           <span role="status" className="text-caption text-success">
-            Done
+            {resetOnSuccess ? "Done" : "Saved"}
           </span>
         )}
       </div>

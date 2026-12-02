@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { TextArea, TextField } from "@/components/ui/field";
 import { ProductCard } from "@/components/product/product-card";
-import { products } from "@/lib/catalogue";
+import { getCatalogue } from "@/lib/catalogue-data";
 
 export const metadata: Metadata = {
   title: "Style guide",
@@ -49,7 +49,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** Internal reference for the design system (spec sections 04–06 and 41). */
-export default function StyleGuide() {
+export default async function StyleGuide() {
   return (
     <div className="container-page py-12">
       <p className="text-eyebrow text-taupe-deep">Internal · not indexed</p>
@@ -149,7 +149,7 @@ export default function StyleGuide() {
 
       <Section title="Product cards">
         <div className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4 lg:gap-x-6">
-          {products.slice(0, 4).map((p) => (
+          {(await getCatalogue()).products.slice(0, 4).map((p) => (
             <ProductCard key={p.code} product={p} />
           ))}
         </div>
