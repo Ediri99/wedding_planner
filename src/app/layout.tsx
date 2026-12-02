@@ -56,6 +56,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
+        <p className="bg-espresso px-4 py-2 text-center text-caption text-white">
+          Now taking pre-orders for 2027 ceremonies · Islandwide delivery or pickup
+        </p>
         <SiteHeader />
         <main id="main" className="flex-1">
           {children}

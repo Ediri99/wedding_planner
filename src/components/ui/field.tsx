@@ -21,7 +21,8 @@ export function TextField({
   className,
   ...props
 }: FieldProps & Omit<ComponentProps<"input">, "className">) {
-  const id = useId();
+  const generatedId = useId();
+  const id = props.id ?? generatedId;
   const helperId = helper ? `${id}-helper` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   return (
@@ -59,7 +60,8 @@ export function TextArea({
   className,
   ...props
 }: FieldProps & Omit<ComponentProps<"textarea">, "className">) {
-  const id = useId();
+  const generatedId = useId();
+  const id = props.id ?? generatedId;
   const helperId = helper ? `${id}-helper` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   return (

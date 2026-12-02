@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Monogram, Wordmark } from "@/components/brand/logo";
 import { BagIcon, CloseIcon, HeartIcon, MenuIcon, SearchIcon, TruckIcon } from "@/components/ui/icons";
 import { mainNav, site } from "@/lib/site";
+import { useBagCount } from "@/lib/bag";
 import { cn } from "@/lib/cn";
 
 const utility = [
@@ -21,6 +22,7 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const closeMenu = useCallback(() => setOpen(false), []);
+  const bagCount = useBagCount();
 
   return (
     <header className="sticky top-0 z-40 border-b border-beige bg-ivory/95 backdrop-blur supports-[backdrop-filter]:bg-ivory/85">
@@ -65,10 +67,18 @@ export function SiteHeader() {
             <li key={href} className={cn(label !== "Bag" && "hidden lg:block")}>
               <Link
                 href={href}
-                aria-label={label}
-                className="flex h-11 w-11 items-center justify-center rounded-md hover:bg-beige"
+                aria-label={label === "Bag" && bagCount ? `Bag, ${bagCount} ${bagCount === 1 ? "item" : "items"}` : label}
+                className="relative flex h-11 w-11 items-center justify-center rounded-md hover:bg-beige"
               >
                 <Icon />
+                {label === "Bag" && bagCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-burgundy px-1 text-[11px] font-semibold text-white"
+                  >
+                    {bagCount}
+                  </span>
+                )}
               </Link>
             </li>
           ))}
