@@ -3,7 +3,14 @@ export const site = {
   tagline: "Little details. Eternal memories.",
   description:
     "Personalised wedding and engagement ring plates, handcrafted in Sri Lanka and created for your moment.",
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+  url:
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    (process.env.NEXT_PUBLIC_VERCEL_URL ? `https://${process.env.NEXT_PUBLIC_VERCEL_URL}` : "http://localhost:3000"),
+  /**
+   * Search engines may index the site only when this is explicitly "true" (production at launch).
+   * Staging and preview deployments stay out of search results.
+   */
+  indexable: process.env.NEXT_PUBLIC_ALLOW_INDEXING === "true",
 };
 
 /** Public navigation (spec section 07). */
